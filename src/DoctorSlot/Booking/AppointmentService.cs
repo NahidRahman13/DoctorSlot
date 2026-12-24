@@ -64,17 +64,21 @@ public class AppointmentService(
         return ToDto(appointment, UserRole.Patient);
     }
 
-    public async Task<AppointmentDto> MoveAsync(int patientId, int id, MoveRequest request, CancellationToken ct = default)
+    /// <summary>Patients until the deadline. The doctor concerned and admins until the appointment starts.</summary>
+    public async Task<AppointmentDto> MoveAsync(
+        int userId, UserRole role, int id, MoveRequest request, CancellationToken ct = default)
     {
         var startsAt = request.StartsAt.UtcDateTime;
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var appointment = await FindAsync(id, patientId, UserRole.Patient, ct);
-        EnsurePatientCanChange(appointment);
+        var appointment = await FindAsync(id, userId, role, ct);
+        if (role == UserRole.Patient) EnsurePatientCanChange(appointment);
+        else if (appointment.Status != AppointmentStatus.Booked || appointment.StartsAt <= clock.UtcNow)
+            throw new BusinessRuleException("Only a booked appointment that has not started can be moved.");
 
         if (appointment.StartsAt == startsAt) throw new BusinessRuleException("The appointment is already at this time.");
         if (!await calendar.IsFreeAsync(appointment.DoctorId, startsAt, id, ct)) throw new ConflictException(Taken);
         var endsAt = startsAt.AddMinutes(appointment.Doctor.SlotMinutes);
-        await EnsurePatientIsFreeAsync(patientId, startsAt, endsAt, id, ct);
+        await EnsurePatientIsFreeAsync(appointment.PatientId, startsAt, endsAt, id, ct);
 
         var previous = appointment.StartsAt;
         appointment.StartsAt = startsAt;
@@ -83,7 +87,7 @@ public class AppointmentService(
         emails.Moved(appointment, previous);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        return ToDto(appointment, UserRole.Patient);
+        return ToDto(appointment, role);
     }
 
     public async Task<AppointmentDto> CancelAsync(
@@ -157,7 +161,7 @@ public class AppointmentService(
     {
         if (await db.Appointments.AnyAsync(a => a.PatientId == patientId && a.Id != ignoreId
                 && a.Status == AppointmentStatus.Booked && a.StartsAt < end && a.EndsAt > start, ct))
-            throw new BusinessRuleException("You have another appointment at this time.");
+            throw new BusinessRuleException("The patient has another appointment at this time.");
     }
 
     /// <summary>No reminder for late bookings: the confirmation has only just arrived.</summary>

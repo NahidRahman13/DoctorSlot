@@ -32,7 +32,7 @@ public class ClinicClock(IOptions<ClinicOptions> options, TimeProvider time)
     public DateOnly DateOf(DateTime utc) => DateOnly.FromDateTime(ToLocal(utc));
 
     /// <summary>The UTC moments between which a clinic day lies.</summary>
-    public (DateTime From, DateTime To) DayRange(DateOnly date) => (StartOf(date), StartOf(date.AddDays(1)));
+    public (DateTime From, DateTime To) DayRange(DateOnly date, int days = 1) => (StartOf(date), StartOf(date.AddDays(days)));
 
     public string Format(DateTime utc) =>
         ToLocal(utc).ToString("dddd d MMMM yyyy, h:mm tt", System.Globalization.CultureInfo.InvariantCulture);

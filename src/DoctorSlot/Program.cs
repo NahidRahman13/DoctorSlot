@@ -121,6 +121,8 @@ app.MapBooking();
 app.MapDoctorDesk();
 app.MapAdmin();
 app.MapHealthChecks("/health").AllowAnonymous();
+// The React dashboard, when it has been built. Its own router handles addresses below /dashboard.
+app.MapFallbackToFile("/dashboard/{*path:nonfile}", "dashboard/index.html").AllowAnonymous();
 
 using (var scope = app.Services.CreateScope())
     await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedAsync();

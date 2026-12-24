@@ -488,3 +488,6 @@ $RECYCLE.BIN/
 
 # Emails written by the Folder provider
 sent-emails/
+
+# React build output
+dashboard/dist/

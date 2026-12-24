@@ -2,15 +2,15 @@
 
 Appointment booking for a clinic: free times, booking, reminders by email and visit notes.
 
-Built with ASP.NET Core 10 minimal APIs, Entity Framework Core, SQLite and Hangfire. The web interface is plain JavaScript served by the same app, so there is nothing else to install or build.
+The API is built with ASP.NET Core 10, Entity Framework Core, SQLite and Hangfire. Clinic staff work in a dashboard built with React, TypeScript, TanStack Query and Tailwind CSS. The patient website is plain JavaScript served by the same app.
 
 ![A doctor's free times](docs/week.jpg)
-![A doctor's day](docs/desk.jpg)
+![Moving an appointment in the React dashboard](docs/dashboard.jpg)
 
 ## Features
 
 - **Patients:** find a doctor by specialty, book a free time, move or cancel it, read prescriptions
-- **Doctors:** the day's list, prescription and private notes, a patient's earlier visits, weekly hours, days off
+- **Doctors:** the day's list, a week calendar to move appointments, prescription and private notes, a patient's earlier visits, weekly hours, days off
 - **Admin:** doctors, all appointments of a day, email status with retry
 - **Email:** confirmation, change, cancellation and a reminder 24 hours before
 
@@ -30,6 +30,20 @@ Open http://localhost:5215. The first run creates the database and fills it with
 | farhana@doctorslot.test (doctor) | Demo@12345 |
 | admin@doctorslot.test | Demo@12345 |
 
+### React dashboard
+
+You also need [Node.js](https://nodejs.org) 22. Keep the app above running and open a second terminal:
+
+```
+cd dashboard
+npm install
+npm run dev
+```
+
+Open http://localhost:5173/dashboard/ and sign in as the doctor or the admin. The Vite server passes API calls on to the .NET app. In Docker, the dashboard is built in and served at `/dashboard/`.
+
+### Good to know
+
 In Development, emails are not sent. They are written as text files to `src/DoctorSlot/sent-emails` within a minute. API documentation is at `/swagger`, and the background jobs are at `/jobs`. To start over, stop the app and delete `src/DoctorSlot/doctorslot.db`.
 
 ### Tests
@@ -38,7 +52,7 @@ In Development, emails are not sent. They are written as text files to `src/Doct
 dotnet test
 ```
 
-The integration tests run the real API against a temporary SQLite database.
+The integration tests run the real API against a temporary SQLite database. The dashboard has its own tests: run `npm test` in `dashboard`.
 
 ### Docker
 
@@ -54,6 +68,10 @@ Open http://localhost:8080 and sign in with the admin account from `.env`. Put i
 
 **Two patients cannot book the same time.** The check and the save run in one write transaction, and SQLite allows a single writer at a time. A unique index on doctor and start time is the last line of defence. The test `Only_one_of_many_patients_gets_the_same_slot` lets ten patients compete for one slot.
 
+**The dashboard recovers when somebody else is faster.** A doctor may be moving an appointment while a patient books the same time on the website. The server refuses with 409. The dashboard then shows the reason, loads appointments and free times again, and stays ready for another choice. See [`CalendarPage`](dashboard/src/pages/CalendarPage.tsx) and its test in [`app.test.tsx`](dashboard/src/test/app.test.tsx).
+
+**The address holds the state of the calendar.** Week, doctor and the appointment being moved are in the URL, so reload and the back button work.
+
 **Free times are calculated, not stored.** They follow from the weekly hours, days off and existing appointments, so a doctor can change the schedule without cleaning up old slots. Overlap is compared by time range, because an appointment may have been booked when slots had another length. See [`SlotCalculator`](src/DoctorSlot/Booking/SlotCalculator.cs).
 
 **Times are stored in UTC, hours in clinic time.** "Monday, 9:00" means 9:00 at the clinic. All conversion goes through [`ClinicClock`](src/DoctorSlot/Common/Clinic.cs), and hours skipped by daylight saving are never offered.
@@ -68,7 +86,7 @@ Open http://localhost:8080 and sign in with the admin account from `.env`. Put i
 
 ## Structure
 
-The code is one project, grouped by feature:
+The API is one project, grouped by feature:
 
 ```
 src/DoctorSlot/Booking    Free times, booking, moving, cancelling
@@ -78,6 +96,7 @@ src/DoctorSlot/Emails     Queue, background jobs, SMTP
 src/DoctorSlot/Auth       Accounts, tokens, roles
 src/DoctorSlot/Data       Entities, EF Core, migrations, demo data
 tests/DoctorSlot.Tests    Unit and integration tests
+dashboard/src             React dashboard: pages, queries, shared interface pieces, tests
 ```
 
 ```mermaid
@@ -109,6 +128,7 @@ Set these in `appsettings.json` or as environment variables (`Clinic__TimeZone`,
 
 - SQLite suits one server. On another database, booking would need a serializable transaction or a lock per doctor.
 - An email can arrive twice if the app stops between sending it and saving that it was sent.
+- The older plain JavaScript staff pages are still part of the website, next to the React dashboard.
 - No online payment, SMS, password reset or email address check.
 - This is a portfolio project. Real patient data would need encryption, an access log and a legal review.
 - Behind a reverse proxy, forwarded headers must be configured, or the sign-in rate limit treats all visitors as one.

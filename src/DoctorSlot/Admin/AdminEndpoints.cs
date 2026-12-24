@@ -36,10 +36,10 @@ public static class AdminEndpoints
     {
         var group = app.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(Policies.Admin);
 
-        group.MapGet("/appointments", async (DateOnly? date, AppointmentService appointments, ClinicClock clock, CancellationToken ct) =>
+        group.MapGet("/appointments", async (DateOnly? date, [Range(1, 14)] int? days, int? doctorId, AppointmentService appointments, ClinicClock clock, CancellationToken ct) =>
         {
-            var (from, to) = clock.DayRange(date ?? clock.Today);
-            var list = await appointments.WithPeople.AsNoTracking().Where(a => a.StartsAt >= from && a.StartsAt < to)
+            var (from, to) = clock.DayRange(date ?? clock.Today, days ?? 1);
+            var list = await appointments.WithPeople.AsNoTracking().Where(a => a.StartsAt >= from && a.StartsAt < to && (doctorId == null || a.DoctorId == doctorId))
                 .OrderBy(a => a.StartsAt).ThenBy(a => a.DoctorId).ToListAsync(ct);
             return list.ConvertAll(a => appointments.ToDto(a, UserRole.Admin));
         });

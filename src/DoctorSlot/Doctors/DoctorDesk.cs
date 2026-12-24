@@ -19,9 +19,9 @@ public record CompleteRequest(
 /// <summary>What a doctor does: the day's list, visit notes, opening hours and days off.</summary>
 public class DoctorDesk(AppDbContext db, AppointmentService appointments, ClinicClock clock)
 {
-    public async Task<List<AppointmentDto>> DayAsync(int userId, DateOnly? date, CancellationToken ct)
+    public async Task<List<AppointmentDto>> DayAsync(int userId, DateOnly? date, int days, CancellationToken ct)
     {
-        var (from, to) = clock.DayRange(date ?? clock.Today);
+        var (from, to) = clock.DayRange(date ?? clock.Today, days);
         var list = await appointments.WithPeople.AsNoTracking()
             .Where(a => a.Doctor.UserId == userId && a.StartsAt >= from && a.StartsAt < to && a.Status != AppointmentStatus.Cancelled)
             .OrderBy(a => a.StartsAt).ToListAsync(ct);
@@ -148,8 +148,8 @@ public static class DoctorDeskEndpoints
     {
         var group = app.MapGroup("/api/desk").WithTags("Doctor's desk").RequireAuthorization(Policies.Doctor);
 
-        group.MapGet("/day", (DateOnly? date, ClaimsPrincipal user, DoctorDesk desk, CancellationToken ct) =>
-            desk.DayAsync(user.GetId(), date, ct));
+        group.MapGet("/day", (DateOnly? date, [Range(1, 14)] int? days, ClaimsPrincipal user, DoctorDesk desk, CancellationToken ct) =>
+            desk.DayAsync(user.GetId(), date, days ?? 1, ct));
         group.MapPost("/appointments/{id:int}/complete", (int id, CompleteRequest request, ClaimsPrincipal user, DoctorDesk desk, CancellationToken ct) =>
             desk.CompleteAsync(user.GetId(), id, request, ct));
         group.MapPost("/appointments/{id:int}/no-show", (int id, ClaimsPrincipal user, DoctorDesk desk, CancellationToken ct) =>

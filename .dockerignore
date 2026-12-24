@@ -8,3 +8,5 @@
 tests
 docs
 **/sent-emails
+**/node_modules
+dashboard/dist

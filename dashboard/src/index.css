@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --color-ink: #1b1d33;
+  --color-muted: #5c5f78;
+  --color-line: #dcdde8;
+  --color-soft: #f3f4fa;
+  --color-accent: #34388f;
+  --color-accent-dark: #25286d;
+  --color-accent-soft: #e8e9f7;
+  --color-sun: #f4b942;
+  --color-good: #1d6b4a;
+  --color-good-soft: #e0f1e8;
+  --color-warn: #7d4f00;
+  --color-warn-soft: #fcefd3;
+  --color-bad: #a3262f;
+  --color-bad-soft: #fbe6e7;
+}
+
+@layer base {
+  body { @apply bg-white text-ink; }
+  h1 { @apply text-2xl font-bold tracking-tight; }
+  h2 { @apply text-lg font-semibold; }
+  button:not(:disabled), select, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-sun); outline-offset: 2px; }
+  input:not([type=checkbox]), select, textarea {
+    @apply min-h-10 w-full rounded-lg border border-[#9c9fba] bg-white px-3 py-1.5;
+  }
+  dialog { @apply m-auto; }
+  dialog::backdrop { background: rgb(27 29 51 / .55); }
+  th { @apply px-4 py-2.5 text-left text-sm font-semibold whitespace-nowrap text-muted; }
+  td { @apply border-t border-line px-4 py-2.5; }
+}

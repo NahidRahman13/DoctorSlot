@@ -19,12 +19,12 @@ public static class BookingEndpoints
             return TypedResults.Created($"/api/appointments/{appointment.Id}", appointment);
         });
 
-        patients.MapPost("/{id:int}/move", (int id, MoveRequest request, ClaimsPrincipal user, AppointmentService service, CancellationToken ct) =>
-            service.MoveAsync(user.GetId(), id, request, ct));
-
         // Patients, the doctor concerned and admins. The service decides whose appointment it is.
         group.MapGet("/{id:int}", (int id, ClaimsPrincipal user, AppointmentService service, CancellationToken ct) =>
             service.GetAsync(user.GetId(), user.GetRole(), id, ct));
+
+        group.MapPost("/{id:int}/move", (int id, MoveRequest request, ClaimsPrincipal user, AppointmentService service, CancellationToken ct) =>
+            service.MoveAsync(user.GetId(), user.GetRole(), id, request, ct));
 
         group.MapPost("/{id:int}/cancel", (int id, CancelRequest request, ClaimsPrincipal user, AppointmentService service, CancellationToken ct) =>
             service.CancelAsync(user.GetId(), user.GetRole(), id, request, ct));

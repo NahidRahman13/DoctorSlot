@@ -82,6 +82,25 @@ public class DeskAndAccessTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task Clinic_can_move_an_appointment_and_sees_it_in_the_week()
+    {
+        var (doctor, otherDoctor) = (await api.NewDoctorAsync(), await api.NewDoctorAsync());
+        var (patient, admin) = (await api.NewPatientAsync(), await api.AdminAsync());
+        var slots = await patient.SlotsAsync(doctor.Id);
+        var id = (await patient.BookAsync(doctor.Id, slots[0])).Id;
+
+        Assert.Equal(HttpStatusCode.NotFound, (await otherDoctor.Client.MoveAsync(id, slots[1])).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await doctor.Client.MoveAsync(id, slots[1])).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.MoveAsync(id, slots[2])).StatusCode);
+
+        Assert.Equal(slots[2], (await doctor.Client.GetAsync<List<AppointmentDto>>("/api/desk/day?days=7")).Single().StartsAt);
+        Assert.Empty(await doctor.Client.GetAsync<List<AppointmentDto>>("/api/desk/day"));
+        Assert.Single(await admin.GetAsync<List<AppointmentDto>>($"/api/admin/appointments?days=7&doctorId={doctor.Id}"));
+        await api.MakeStartedAsync(id);
+        Assert.Equal(HttpStatusCode.BadRequest, (await doctor.Client.MoveAsync(id, slots[3])).StatusCode);
+    }
+
+    [Fact]
     public async Task Strangers_cannot_reach_an_appointment()
     {
         var (doctor, otherDoctor) = (await api.NewDoctorAsync(), await api.NewDoctorAsync());
